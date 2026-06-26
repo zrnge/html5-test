@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Browser Agent AI — Interaction Test Suite</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --line: #2a2f3a;
+    --txt: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #4ade80;
+    --accent-dim: #1f3d2c;
+    --warn: #fbbf24;
+    --blue: #60a5fa;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--txt);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .3px; }
+  header .sub { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 10px 16px 0;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+    background: var(--panel);
+  }
+  .tab {
+    padding: 9px 16px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+    border-radius: 7px 7px 0 0;
+    font-family: var(--mono);
+  }
+  .tab:hover { color: var(--txt); }
+  .tab[aria-selected="true"] {
+    background: var(--bg);
+    color: var(--accent);
+    border-color: var(--line);
+  }
+  .tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  main { padding: 24px; max-width: 980px; }
+  .panel-view { display: none; }
+  .panel-view.active { display: block; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 18px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .readout {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 10px 12px;
+    color: var(--accent);
+    margin-top: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  input[type=range] { width: 100%; }
+  input[type=text], input[type=email], input[type=number], select, textarea {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--txt);
+    border-radius: 7px;
+    padding: 9px 11px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+  }
+  button.btn {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 7px;
+    padding: 9px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+  button.btn:hover { background: #244a33; }
+  button.btn.secondary { background: var(--panel-2); color: var(--txt); border-color: var(--line); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .badge {
+    display: inline-block; font-family: var(--mono); font-size: 11px;
+    padding: 2px 7px; border-radius: 5px; background: var(--panel-2);
+    border: 1px solid var(--line); color: var(--muted);
+  }
+  .badge.ok { color: var(--accent); border-color: var(--accent); }
+
+  /* Drag drop */
+  .dnd-zone { display: flex; gap: 16px; flex-wrap: wrap; }
+  .drop-target {
+    flex: 1; min-width: 180px; min-height: 130px;
+    border: 2px dashed var(--line); border-radius: 10px;
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .drop-target.over { border-color: var(--accent); background: var(--accent-dim); }
+  .drop-target h4 { margin: 0; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .chip {
+    background: var(--blue); color: #06121f; padding: 6px 12px;
+    border-radius: 6px; font-size: 13px; cursor: grab; font-weight: 600;
+    user-select: none;
+  }
+  .chip.dragging { opacity: .4; }
+
+  /* Free-drag container */
+  .drag-stage {
+    position: relative; height: 320px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .draggable-box {
+    position: absolute; width: 64px; height: 64px;
+    background: var(--accent); color: #06140b; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 10px; cursor: grab;
+    user-select: none; touch-action: none; text-align: center;
+  }
+  .draggable-box.grabbing { cursor: grabbing; box-shadow: 0 0 0 3px var(--blue); }
+
+  /* Stepper */
+  .steps { display: flex; gap: 8px; margin-bottom: 18px; }
+  .step-dot {
+    flex: 1; height: 4px; border-radius: 4px; background: var(--line);
+  }
+  .step-dot.done { background: var(--accent); }
+  .step-pane { display: none; }
+  .step-pane.active { display: block; }
+
+  kbd {
+    font-family: var(--mono); font-size: 11px; background: var(--panel-2);
+    border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 5px; padding: 1px 6px;
+  }
+  .key-grid { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* Arrow pad target */
+  .arrow-stage {
+    position: relative; height: 260px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  }
+  .arrow-dot {
+    position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--warn); transition: left .06s linear, top .06s linear;
+  }
+  .ctx-target {
+    height: 130px; border: 2px solid var(--line); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-family: var(--mono); font-size: 13px;
+    user-select: none;
+  }
+  table.log { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+  table.log td { padding: 3px 8px; border-bottom: 1px solid var(--line); color: var(--muted); }
+  table.log td:first-child { color: var(--accent); white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Browser Agent AI — Interaction Test Suite</h1>
+  <span class="sub" id="globalClock">HTML5 · no dependencies</span>
+</header>
+
+<div class="tabs" role="tablist" aria-label="Test categories">
+  <button class="tab" role="tab" aria-selected="true" data-tab="slider" id="tab-slider">Slider</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="clicks">Clicks</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="dnd">Drag &amp; Drop</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="freedrag">Free Drag (px)</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="keyboard">Keyboard</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="arrows">Arrow Keys</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="form">Multi-step Form</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="inputs">Inputs &amp; Select</button>
+</div>
+
+<main>
+  <!-- SLIDER -->
+  <section class="panel-view active" id="view-slider" role="tabpanel" aria-labelledby="tab-slider">
+    <h2>Slider position</h2>
+    <p class="hint">Drag or use arrow keys to set an exact value. Target the readout to confirm the position.</p>
+    <div class="card">
+      <label for="slider">Value (0–100) — <span id="sliderTarget" class="badge">target: set to 73</span></label>
+      <input type="range" id="slider" min="0" max="100" value="50" step="1" aria-label="position slider">
+      <div class="readout" id="sliderOut">value: 50 · percent: 50% · pixel offset: —</div>
+    </div>
+    <div class="card">
+      <label for="slider2">Fine slider (0–1000, step 5)</label>
+      <input type="range" id="slider2" min="0" max="1000" value="0" step="5">
+      <div class="readout" id="slider2Out">value: 0</div>
+    </div>
+  </section>
+
+  <!-- CLICKS -->
+  <section class="panel-view" id="view-clicks" role="tabpanel" aria-labelledby="tab-clicks">
+    <h2>Click events</h2>
+    <p class="hint">Single click, double click, and right click (context menu) are tracked separately.</p>
+    <div class="card">
+      <div class="row">
+        <button class="btn" id="singleBtn">Single click</button>
+        <button class="btn secondary" id="doubleBtn">Double click me</button>
+        <button class="btn secondary" id="ctxBtn">Right click me</button>
+      </div>
+      <div class="ctx-target" id="ctxArea" style="margin-top:16px;">Right-click anywhere in this box</div>
+      <div class="readout" id="clickOut">waiting for clicks…</div>
+    </div>
+    <div class="card">
+      <h2 style="margin-bottom:10px;">Event log</h2>
+      <table class="log"><tbody id="clickLog"></tbody></table>
+    </div>
+  </section>
+
+  <!-- DRAG & DROP -->
+  <section class="panel-view" id="view-dnd" role="tabpanel" aria-labelledby="tab-dnd">
+    <h2>Native drag &amp; drop</h2>
+    <p class="hint">Drag the chips from the source bin into either target. Uses the HTML5 Drag and Drop API.</p>
+    <div class="card">
+      <div class="dnd-zone">
+        <div class="drop-target" id="binSource" data-name="Source">
+          <h4>SOURCE</h4>
+          <div class="chip" draggable="true" id="chip-a">Item A</div>
+          <div class="chip" draggable="true" id="chip-b">Item B</div>
+          <div class="chip" draggable="true" id="chip-c">Item C</div>
+        </div>
+        <div class="drop-target" id="binDone" data-name="Done"><h4>DROP HERE → DONE</h4></div>
+        <div class="drop-target" id="binTrash" data-name="Trash"><h4>DROP HERE → TRASH</h4></div>
+      </div>
+      <div class="readout" id="dndOut">no drops yet</div>
+    </div>
+  </section>
+
+  <!-- FREE DRAG -->
+  <section class="panel-view" id="view-freedrag" role="tabpanel" aria-labelledby="tab-freedrag">
+    <h2>Pointer drag within container</h2>
+    <p class="hint">Drag the box anywhere in the grid. Live coordinates report the element's exact position in pixels relative to the container.</p>
+    <div class="card">
+      <div class="drag-stage" id="dragStage">
+        <div class="draggable-box" id="dragBox" style="left:20px; top:20px;">DRAG ME</div>
+      </div>
+      <div class="readout" id="dragOut">x: 20px · y: 20px · center: (52, 52)</div>
+    </div>
+  </section>
+
+  <!-- KEYBOARD -->
+  <section class="panel-view" id="view-keyboard" role="tabpanel" aria-labelledby="tab-keyboard">
+    <h2>Keyboard capture</h2>
+    <p class="hint">Focus the field and press any key. Modifiers, key code, and combinations are reported.</p>
+    <div class="card">
+      <label for="keyField">Type here (keys are captured, not all inserted)</label>
+      <input type="text" id="keyField" placeholder="press keys: Enter, Tab, Shift+A, Ctrl+S…">
+      <div class="key-grid" id="modIndicators">
+        <span class="badge" data-mod="ctrl">Ctrl</span>
+        <span class="badge" data-mod="shift">Shift</span>
+        <span class="badge" data-mod="alt">Alt</span>
+        <span class="badge" data-mod="meta">Meta</span>
+      </div>
+      <div class="readout" id="keyOut">last key: —</div>
+    </div>
+    <div class="card">
+      <h2 style="margin-bottom:10px;">Key log</h2>
+      <table class="log"><tbody id="keyLog"></tbody></table>
+    </div>
+  </section>
+
+  <!-- ARROWS -->
+  <section class="panel-view" id="view-arrows" role="tabpanel" aria-labelledby="tab-arrows">
+    <h2>Arrow-key movement</h2>
+    <p class="hint">Click the stage to focus, then use arrow keys to move the dot. Hold Shift for 10px steps.</p>
+    <div class="card">
+      <div class="arrow-stage" id="arrowStage" tabindex="0" aria-label="arrow key movement stage">
+        <div class="arrow-dot" id="arrowDot" style="left:120px; top:120px;"></div>
+      </div>
+      <div class="readout" id="arrowOut">position: (120, 120) · last: — · step: 4px</div>
+    </div>
+  </section>
+
+  <!-- MULTI-STEP FORM -->
+  <section class="panel-view" id="view-form" role="tabpanel" aria-labelledby="tab-form">
+    <h2>Multi-step form</h2>
+    <p class="hint">A three-step flow with validation. Each step must pass before advancing.</p>
+    <div class="card">
+      <div class="steps">
+        <div class="step-dot done" id="dot-1"></div>
+        <div class="step-dot" id="dot-2"></div>
+        <div class="step-dot" id="dot-3"></div>
+      </div>
+
+      <div class="step-pane active" data-step="1">
+        <label for="fName">Full name (required)</label>
+        <input type="text" id="fName" placeholder="Jane Doe">
+        <div class="row" style="margin-top:14px;">
+          <button class="btn" data-next="1">Next →</button>
+        </div>
+      </div>
+
+      <div class="step-pane" data-step="2">
+        <label for="fEmail">Email (must contain @)</label>
+        <input type="email" id="fEmail" placeholder="jane@example.com">
+        <label for="fRole" style="margin-top:14px;">Role</label>
+        <select id="fRole">
+          <option value="">— choose —</option>
+          <option>Analyst</option>
+          <option>Engineer</option>
+          <option>Manager</option>
+        </select>
+        <div class="row" style="margin-top:14px;">
+          <button class="btn secondary" data-prev="2">← Back</button>
+          <button class="btn" data-next="2">Next →</button>
+        </div>
+      </div>
+
+      <div class="step-pane" data-step="3">
+        <label for="fNotes">Notes</label>
+        <textarea id="fNotes" rows="3" placeholder="optional"></textarea>
+        <label style="margin-top:14px;"><input type="checkbox" id="fAgree"> I confirm the data is correct</label>
+        <div class="row" style="margin-top:14px;">
+          <button class="btn secondary" data-prev="3">← Back</button>
+          <button class="btn" id="submitForm">Submit</button>
+        </div>
+      </div>
+
+      <div class="readout" id="formOut">step 1 of 3</div>
+    </div>
+  </section>
+
+  <!-- INPUTS -->
+  <section class="panel-view" id="view-inputs" role="tabpanel" aria-labelledby="tab-inputs">
+    <h2>Inputs, select, toggles</h2>
+    <p class="hint">Mixed controls for type, select, check, and radio interaction tests.</p>
+    <div class="card">
+      <div class="row">
+        <div style="flex:1; min-width:160px;">
+          <label for="iText">Text</label>
+          <input type="text" id="iText" placeholder="type something">
+        </div>
+        <div style="flex:1; min-width:160px;">
+          <label for="iNum">Number</label>
+          <input type="number" id="iNum" min="0" max="100">
+        </div>
+        <div style="flex:1; min-width:160px;">
+          <label for="iSel">Select</label>
+          <select id="iSel"><option>Alpha</option><option>Bravo</option><option>Charlie</option></select>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <label>Checkboxes</label>
+        <label style="display:inline-block;margin-right:14px;"><input type="checkbox" class="iChk" value="one"> One</label>
+        <label style="display:inline-block;margin-right:14px;"><input type="checkbox" class="iChk" value="two"> Two</label>
+        <label style="display:inline-block;"><input type="checkbox" class="iChk" value="three"> Three</label>
+      </div>
+      <div style="margin-top:14px;">
+        <label>Radio</label>
+        <label style="display:inline-block;margin-right:14px;"><input type="radio" name="rg" value="red"> Red</label>
+        <label style="display:inline-block;margin-right:14px;"><input type="radio" name="rg" value="green"> Green</label>
+        <label style="display:inline-block;"><input type="radio" name="rg" value="blue"> Blue</label>
+      </div>
+      <div class="readout" id="inputsOut">no input yet</div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- Tabs ---------- */
+const tabs = document.querySelectorAll('.tab');
+const views = document.querySelectorAll('.panel-view');
+tabs.forEach(t => {
+  t.addEventListener('click', () => activate(t.dataset.tab));
+  t.addEventListener('keydown', e => {
+    const arr = [...tabs];
+    let i = arr.indexOf(t);
+    if (e.key === 'ArrowRight') { e.preventDefault(); arr[(i+1)%arr.length].focus(); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); arr[(i-1+arr.length)%arr.length].focus(); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(t.dataset.tab); }
+  });
+});
+function activate(name) {
+  tabs.forEach(t => t.setAttribute('aria-selected', t.dataset.tab === name));
+  views.forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+}
+
+/* ---------- Slider ---------- */
+const slider = document.getElementById('slider');
+const sliderOut = document.getElementById('sliderOut');
+const sliderTarget = document.getElementById('sliderTarget');
+function updSlider() {
+  const v = +slider.value, min = +slider.min, max = +slider.max;
+  const pct = ((v - min) / (max - min)) * 100;
+  const rect = slider.getBoundingClientRect();
+  const px = Math.round((pct/100) * rect.width);
+  sliderOut.textContent = `value: ${v} · percent: ${pct.toFixed(1)}% · pixel offset: ${px}px of ${Math.round(rect.width)}px`;
+  const hit = v === 73;
+  sliderTarget.classList.toggle('ok', hit);
+  sliderTarget.textContent = hit ? 'target reached: 73 ✓' : 'target: set to 73';
+}
+slider.addEventListener('input', updSlider);
+updSlider();
+
+const slider2 = document.getElementById('slider2');
+const slider2Out = document.getElementById('slider2Out');
+slider2.addEventListener('input', () => slider2Out.textContent = `value: ${slider2.value}`);
+
+/* ---------- Clicks ---------- */
+const clickOut = document.getElementById('clickOut');
+const clickLog = document.getElementById('clickLog');
+let counts = { single: 0, double: 0, context: 0 };
+function logEvt(tbody, label) {
+  const tr = document.createElement('tr');
+  const ts = new Date().toLocaleTimeString();
+  tr.innerHTML = `<td>${ts}</td><td>${label}</td>`;
+  tbody.prepend(tr);
+  while (tbody.children.length > 12) tbody.lastChild.remove();
+}
+function refreshClicks() {
+  clickOut.textContent = `single: ${counts.single} · double: ${counts.double} · right-click: ${counts.context}`;
+}
+document.getElementById('singleBtn').addEventListener('click', e => { counts.single++; refreshClicks(); logEvt(clickLog, `click @ (${e.offsetX},${e.offsetY})`); });
+document.getElementById('doubleBtn').addEventListener('dblclick', () => { counts.double++; refreshClicks(); logEvt(clickLog, 'dblclick'); });
+const ctxArea = document.getElementById('ctxArea');
+[document.getElementById('ctxBtn'), ctxArea].forEach(el =>
+  el.addEventListener('contextmenu', e => { e.preventDefault(); counts.context++; refreshClicks(); logEvt(clickLog, `contextmenu @ (${e.offsetX},${e.offsetY})`); })
+);
+refreshClicks();
+
+/* ---------- Native Drag & Drop ---------- */
+const dndOut = document.getElementById('dndOut');
+let dragged = null;
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('dragstart', () => { dragged = chip; chip.classList.add('dragging'); });
+  chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+});
+document.querySelectorAll('.drop-target').forEach(zone => {
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('over');
+    if (dragged) { zone.appendChild(dragged); dndOut.textContent = `dropped "${dragged.textContent}" → ${zone.dataset.name}`; }
+  });
+});
+
+/* ---------- Free pointer drag ---------- */
+const stage = document.getElementById('dragStage');
+const box = document.getElementById('dragBox');
+const dragOut = document.getElementById('dragOut');
+let active = false, offX = 0, offY = 0;
+function report() {
+  const x = parseFloat(box.style.left), y = parseFloat(box.style.top);
+  dragOut.textContent = `x: ${Math.round(x)}px · y: ${Math.round(y)}px · center: (${Math.round(x+32)}, ${Math.round(y+32)})`;
+}
+box.addEventListener('pointerdown', e => {
+  active = true; box.classList.add('grabbing'); box.setPointerCapture(e.pointerId);
+  const r = box.getBoundingClientRect();
+  offX = e.clientX - r.left; offY = e.clientY - r.top;
+});
+box.addEventListener('pointermove', e => {
+  if (!active) return;
+  const s = stage.getBoundingClientRect();
+  let x = e.clientX - s.left - offX, y = e.clientY - s.top - offY;
+  x = Math.max(0, Math.min(x, stage.clientWidth - box.offsetWidth));
+  y = Math.max(0, Math.min(y, stage.clientHeight - box.offsetHeight));
+  box.style.left = x + 'px'; box.style.top = y + 'px'; report();
+});
+box.addEventListener('pointerup', () => { active = false; box.classList.remove('grabbing'); });
+
+/* ---------- Keyboard ---------- */
+const keyField = document.getElementById('keyField');
+const keyOut = document.getElementById('keyOut');
+const keyLog = document.getElementById('keyLog');
+keyField.addEventListener('keydown', e => {
+  const mods = [];
+  if (e.ctrlKey) mods.push('Ctrl');
+  if (e.shiftKey) mods.push('Shift');
+  if (e.altKey) mods.push('Alt');
+  if (e.metaKey) mods.push('Meta');
+  document.querySelectorAll('#modIndicators .badge').forEach(b => {
+    const m = b.dataset.mod;
+    const on = (m==='ctrl'&&e.ctrlKey)||(m==='shift'&&e.shiftKey)||(m==='alt'&&e.altKey)||(m==='meta'&&e.metaKey);
+    b.classList.toggle('ok', on);
+  });
+  const combo = [...mods, e.key].join(' + ');
+  keyOut.textContent = `last key: ${e.key} · code: ${e.code} · combo: ${combo}`;
+  logEvt(keyLog, `${combo}  [${e.code}]`);
+  if (['Tab'].includes(e.key)) return; // allow tabbing out
+});
+keyField.addEventListener('keyup', () => {
+  document.querySelectorAll('#modIndicators .badge').forEach(b => b.classList.remove('ok'));
+});
+
+/* ---------- Arrow keys ---------- */
+const aStage = document.getElementById('arrowStage');
+const aDot = document.getElementById('arrowDot');
+const aOut = document.getElementById('arrowOut');
+let ax = 120, ay = 120;
+aStage.addEventListener('keydown', e => {
+  const keys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+  if (!keys.includes(e.key)) return;
+  e.preventDefault();
+  const step = e.shiftKey ? 10 : 4;
+  if (e.key === 'ArrowUp') ay -= step;
+  if (e.key === 'ArrowDown') ay += step;
+  if (e.key === 'ArrowLeft') ax -= step;
+  if (e.key === 'ArrowRight') ax += step;
+  ax = Math.max(0, Math.min(ax, aStage.clientWidth - 22));
+  ay = Math.max(0, Math.min(ay, aStage.clientHeight - 22));
+  aDot.style.left = ax + 'px'; aDot.style.top = ay + 'px';
+  aOut.textContent = `position: (${ax}, ${ay}) · last: ${e.key} · step: ${step}px`;
+});
+
+/* ---------- Multi-step form ---------- */
+const formOut = document.getElementById('formOut');
+let curStep = 1;
+function showStep(n) {
+  document.querySelectorAll('.step-pane').forEach(p => p.classList.toggle('active', +p.dataset.step === n));
+  for (let i=1; i<=3; i++) document.getElementById('dot-'+i).classList.toggle('done', i <= n);
+  formOut.textContent = `step ${n} of 3`;
+  curStep = n;
+}
+document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', () => {
+  if (curStep === 1 && !document.getElementById('fName').value.trim()) { formOut.textContent = 'error: name is required'; return; }
+  if (curStep === 2) {
+    if (!document.getElementById('fEmail').value.includes('@')) { formOut.textContent = 'error: valid email required'; return; }
+    if (!document.getElementById('fRole').value) { formOut.textContent = 'error: choose a role'; return; }
+  }
+  showStep(curStep + 1);
+}));
+document.querySelectorAll('[data-prev]').forEach(b => b.addEventListener('click', () => showStep(curStep - 1)));
+document.getElementById('submitForm').addEventListener('click', () => {
+  if (!document.getElementById('fAgree').checked) { formOut.textContent = 'error: confirm the checkbox'; return; }
+  const data = {
+    name: document.getElementById('fName').value,
+    email: document.getElementById('fEmail').value,
+    role: document.getElementById('fRole').value,
+    notes: document.getElementById('fNotes').value
+  };
+  formOut.textContent = 'submitted ✓ ' + JSON.stringify(data);
+});
+
+/* ---------- Inputs ---------- */
+const inputsOut = document.getElementById('inputsOut');
+function reportInputs() {
+  const checks = [...document.querySelectorAll('.iChk:checked')].map(c => c.value);
+  const radio = document.querySelector('input[name=rg]:checked');
+  inputsOut.textContent =
+    `text: "${document.getElementById('iText').value}" · num: ${document.getElementById('iNum').value || '—'} · ` +
+    `select: ${document.getElementById('iSel').value} · checks: [${checks.join(', ')}] · radio: ${radio ? radio.value : '—'}`;
+}
+document.getElementById('view-inputs').addEventListener('input', reportInputs);
+document.getElementById('view-inputs').addEventListener('change', reportInputs);
+</script>
+</body>
+</html>
